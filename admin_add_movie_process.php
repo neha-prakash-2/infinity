@@ -28,19 +28,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     
     try {
         // 1. Insert into 'movies' table
-        // We are now using lowercase 'movie' to match the database check constraint
         $stmt = $pdo->prepare("
             INSERT INTO movies (title, description, poster_url, genre, is_series, language, type)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         ");
-        // 'is_series' is false, 'language' is set, 'type' is 'movie' (lowercase)
-        $stmt->execute([$title, $description, $poster_url, $genre, false, $language, 'movie']);
+        
+        // --- THIS IS THE FIX ---
+        // Changed 'false' to '0'. 
+        // PHP sends 'false' as an empty string "", which crashes Postgres.
+        // Postgres understands '0' as false perfectly.
+        $stmt->execute([$title, $description, $poster_url, $genre, 0, $language, 'movie']);
         
         // Get the new movie_id
         $movie_id = $pdo->lastInsertId();
         
         // 2. Insert into 'episodes' table (a movie is just a series with one episode)
-        // Note: A movie has no 'season', so we can leave season_id as NULL
         $stmt = $pdo->prepare("
             INSERT INTO episodes (movie_id, episode_number, title, video_url, duration, language)
             VALUES (?, ?, ?, ?, ?, ?)
@@ -69,4 +71,3 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     exit;
 }
 ?>
-
